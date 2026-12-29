@@ -1,0 +1,6 @@
+{
+  "name": "PermissionDrift",
+  "description": "Multi-tenant cybersecurity SaaS for continuous identity permission drift monitoring, deterministic change detection, risk scoring, alerting, and compliance reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

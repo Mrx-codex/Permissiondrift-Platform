@@ -1,0 +1,367 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to the authenticated owner or platform administrator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mfaEnabled": { "type": "boolean" },
+        "activeOrgId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "mfaEnabled", "createdAt", "updatedAt"]
+    },
+    "UserOrgRef": {
+      "title": "UserOrgRef",
+      "description": "Owner-scoped index reference linking a user to organizations they belong to.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "orgSlug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMIN", "ANALYST", "AUDITOR", "READ_ONLY"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "orgName", "orgSlug", "role", "createdAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Tenant organization with isolated security posture, plan quotas, and retention settings.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planTier": { "type": "string", "enum": ["FREE", "STARTER", "PROFESSIONAL", "ENTERPRISE"] },
+        "subscriptionStatus": { "type": "string", "enum": ["ACTIVE", "TRIALING", "PAST_DUE", "CANCELED"] },
+        "maxIdentities": { "type": "number" },
+        "maxProviders": { "type": "number" },
+        "syncIntervalMinutes": { "type": "number" },
+        "retentionDays": { "type": "number" },
+        "maxReportsPerMonth": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "ownerId", "planTier", "subscriptionStatus", "maxIdentities", "maxProviders", "syncIntervalMinutes", "retentionDays", "maxReportsPerMonth", "createdAt", "updatedAt"]
+    },
+    "OrganizationMembership": {
+      "title": "OrganizationMembership",
+      "description": "RBAC membership record mapping a Firebase UID to a tenant role.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["OWNER", "ADMIN", "ANALYST", "AUDITOR", "READ_ONLY"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "invitedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "userId", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Pending organization invitation with role and expiry.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["ADMIN", "ANALYST", "AUDITOR", "READ_ONLY"] },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REVOKED"] },
+        "invitedBy": { "type": "string", "maxLength": 128 },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "email", "role", "status", "invitedBy", "expiresAt", "createdAt"]
+    },
+    "ProviderIntegration": {
+      "title": "ProviderIntegration",
+      "description": "Identity provider configuration metadata (never stores raw OAuth tokens or secrets).",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tenantDomain": { "type": "string", "maxLength": 200 },
+        "externalTenantId": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["DISCONNECTED", "CONNECTED", "ERROR", "REVOKED", "REFRESH_REQUIRED"] },
+        "credentialKeyId": { "type": "string", "maxLength": 128 },
+        "tokenExpiresAt": { "type": "string", "maxLength": 64 },
+        "lastSyncAt": { "type": "string", "maxLength": 64 },
+        "lastError": { "type": "string", "maxLength": 1000 },
+        "scopes": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "provider", "displayName", "tenantDomain", "status", "scopes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "IdentityRecord": {
+      "title": "IdentityRecord",
+      "description": "Synchronized identity principal from a connected identity provider.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "integrationId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "externalId": { "type": "string", "maxLength": 200 },
+        "employeeId": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 254 },
+        "principalType": { "type": "string", "enum": ["USER", "SERVICE_ACCOUNT", "GUEST", "APPLICATION"] },
+        "privilegeLevel": { "type": "string", "enum": ["STANDARD", "ELEVATED", "PRIVILEGED", "ADMIN", "GLOBAL_ADMIN"] },
+        "isAdmin": { "type": "boolean" },
+        "status": { "type": "string", "maxLength": 64 },
+        "groups": { "type": "array" },
+        "applications": { "type": "array" },
+        "roles": { "type": "array" },
+        "temporaryAccessExpiresAt": { "type": "string", "maxLength": 64 },
+        "syncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "integrationId", "provider", "externalId", "displayName", "email", "principalType", "privilegeLevel", "isAdmin", "status", "groups", "applications", "roles", "syncedAt"]
+    },
+    "GroupRecord": {
+      "title": "GroupRecord",
+      "description": "Synchronized directory group record.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "integrationId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "externalId": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 500 },
+        "memberCount": { "type": "number" },
+        "isPrivileged": { "type": "boolean" },
+        "syncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "integrationId", "provider", "externalId", "displayName", "memberCount", "isPrivileged", "syncedAt"]
+    },
+    "ApplicationRecord": {
+      "title": "ApplicationRecord",
+      "description": "Synchronized application assignment record.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "integrationId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "externalId": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 200 },
+        "accessPolicy": { "type": "string", "maxLength": 200 },
+        "securityRestrictions": { "type": "string", "maxLength": 500 },
+        "syncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "integrationId", "provider", "externalId", "displayName", "accessPolicy", "syncedAt"]
+    },
+    "PermissionSnapshot": {
+      "title": "PermissionSnapshot",
+      "description": "Immutable point-in-time inventory summary snapshot.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "integrationId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "identityCount": { "type": "number" },
+        "adminCount": { "type": "number" },
+        "groupCount": { "type": "number" },
+        "applicationCount": { "type": "number" },
+        "contentHash": { "type": "string", "maxLength": 128 },
+        "capturedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "integrationId", "provider", "identityCount", "adminCount", "groupCount", "applicationCount", "contentHash", "capturedBy", "createdAt"]
+    },
+    "PermissionChange": {
+      "title": "PermissionChange",
+      "description": "Immutable deterministic permission drift record.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "integrationId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "snapshotId": { "type": "string", "maxLength": 128 },
+        "previousSnapshotId": { "type": "string", "maxLength": 128 },
+        "changeType": { "type": "string", "enum": ["NEW_ACCESS", "REMOVED_ACCESS", "ELEVATED_PRIVILEGES", "ADMIN_ASSIGNMENT", "GROUP_MEMBERSHIP_CHANGE", "UNEXPECTED_PERSISTENCE", "TEMPORARY_EXPIRATION"] },
+        "identityExternalId": { "type": "string", "maxLength": 200 },
+        "identityDisplayName": { "type": "string", "maxLength": 200 },
+        "resourceType": { "type": "string", "maxLength": 64 },
+        "resourceName": { "type": "string", "maxLength": 200 },
+        "previousPermission": { "type": "string", "maxLength": 300 },
+        "currentPermission": { "type": "string", "maxLength": 300 },
+        "detectedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "integrationId", "provider", "snapshotId", "changeType", "identityExternalId", "identityDisplayName", "resourceType", "resourceName", "previousPermission", "currentPermission", "detectedAt"]
+    },
+    "RiskRule": {
+      "title": "RiskRule",
+      "description": "Configurable risk engine detection rule.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "changeType": { "type": "string", "enum": ["NEW_ACCESS", "REMOVED_ACCESS", "ELEVATED_PRIVILEGES", "ADMIN_ASSIGNMENT", "GROUP_MEMBERSHIP_CHANGE", "UNEXPECTED_PERSISTENCE", "TEMPORARY_EXPIRATION"] },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "enabled": { "type": "boolean" },
+        "matchPrivilegedOnly": { "type": "boolean" },
+        "matchServiceAccounts": { "type": "boolean" },
+        "recommendedAction": { "type": "string", "maxLength": 500 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "code", "name", "description", "changeType", "severity", "enabled", "matchPrivilegedOnly", "matchServiceAccounts", "recommendedAction", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SecurityFinding": {
+      "title": "SecurityFinding",
+      "description": "Immutable evidence-backed security finding generated by the deterministic risk engine.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "changeId": { "type": "string", "maxLength": 128 },
+        "ruleCode": { "type": "string", "maxLength": 64 },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "affectedIdentity": { "type": "string", "maxLength": 200 },
+        "affectedResource": { "type": "string", "maxLength": 200 },
+        "previousPermission": { "type": "string", "maxLength": 300 },
+        "currentPermission": { "type": "string", "maxLength": 300 },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "explanation": { "type": "string", "maxLength": 1000 },
+        "recommendedAction": { "type": "string", "maxLength": 500 },
+        "changeTimestamp": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "changeId", "ruleCode", "provider", "affectedIdentity", "affectedResource", "previousPermission", "currentPermission", "severity", "explanation", "recommendedAction", "changeTimestamp", "createdAt"]
+    },
+    "Alert": {
+      "title": "Alert",
+      "description": "Operational security alert with acknowledgment, assignment, escalation, and suppression states.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "findingId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "provider": { "type": "string", "enum": ["ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "affectedIdentity": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["OPEN", "ACKNOWLEDGED", "ASSIGNED", "ESCALATED", "SUPPRESSED", "RESOLVED"] },
+        "assignedTo": { "type": "string", "maxLength": 254 },
+        "acknowledgedBy": { "type": "string", "maxLength": 254 },
+        "suppressionReason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "findingId", "title", "severity", "provider", "affectedIdentity", "status", "createdAt", "updatedAt"]
+    },
+    "SuppressionPolicy": {
+      "title": "SuppressionPolicy",
+      "description": "Policy suppressing expected or approved permission change alerts.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "ruleCode": { "type": "string", "maxLength": 64 },
+        "provider": { "type": "string", "enum": ["ALL", "ENTRA_ID", "GOOGLE_WORKSPACE", "OKTA"] },
+        "identityPattern": { "type": "string", "maxLength": 200 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "name", "provider", "reason", "active", "createdBy", "createdAt"]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "Notification delivery history for email and in-app alerts.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "alertId": { "type": "string", "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["IN_APP", "EMAIL"] },
+        "recipient": { "type": "string", "maxLength": 254 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["PENDING", "SENT", "FAILED", "UNCONFIGURED", "READ"] },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "alertId", "channel", "recipient", "subject", "status", "createdAt"]
+    },
+    "AuditEvent": {
+      "title": "AuditEvent",
+      "description": "Strictly immutable security audit log entry.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 120 },
+        "resourceType": { "type": "string", "maxLength": 80 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "actorUid", "actorEmail", "action", "resourceType", "resourceId", "summary", "createdAt"]
+    },
+    "JobRun": {
+      "title": "JobRun",
+      "description": "Background job execution history with retry policy and idempotency key.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "jobType": { "type": "string", "enum": ["SYNC_PROVIDER", "CREATE_SNAPSHOT", "DETECT_CHANGES", "DELIVER_ALERT", "GENERATE_REPORT", "REFRESH_TOKEN"] },
+        "status": { "type": "string", "enum": ["QUEUED", "RUNNING", "COMPLETED", "FAILED"] },
+        "idempotencyKey": { "type": "string", "maxLength": 160 },
+        "attempts": { "type": "number" },
+        "maxAttempts": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["orgId", "jobType", "status", "idempotencyKey", "attempts", "maxAttempts", "createdAt"]
+    },
+    "ReportExport": {
+      "title": "ReportExport",
+      "description": "Generated PDF or CSV report metadata.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "maxLength": 128 },
+        "format": { "type": "string", "enum": ["PDF", "CSV"] },
+        "periodStart": { "type": "string", "maxLength": 64 },
+        "periodEnd": { "type": "string", "maxLength": 64 },
+        "generatedBy": { "type": "string", "maxLength": 128 },
+        "recordCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "format", "periodStart", "periodEnd", "generatedBy", "recordCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "Owner-only user profile." },
+    "/users/{userId}/orgRefs/{orgId}": { "schema": "UserOrgRef", "description": "Owner-only org membership index." },
+    "/organizations/{orgId}": { "schema": "Organization", "description": "Tenant organization." },
+    "/organizations/{orgId}/memberships/{memberId}": { "schema": "OrganizationMembership", "description": "Tenant RBAC membership." },
+    "/organizations/{orgId}/invitations/{inviteId}": { "schema": "Invitation", "description": "Tenant invitations." },
+    "/organizations/{orgId}/integrations/{integrationId}": { "schema": "ProviderIntegration", "description": "Connected identity providers." },
+    "/organizations/{orgId}/identities/{identityId}": { "schema": "IdentityRecord", "description": "Synchronized identities." },
+    "/organizations/{orgId}/groups/{groupId}": { "schema": "GroupRecord", "description": "Synchronized groups." },
+    "/organizations/{orgId}/applications/{appId}": { "schema": "ApplicationRecord", "description": "Synchronized applications." },
+    "/organizations/{orgId}/snapshots/{snapshotId}": { "schema": "PermissionSnapshot", "description": "Immutable inventory snapshots." },
+    "/organizations/{orgId}/changes/{changeId}": { "schema": "PermissionChange", "description": "Immutable permission drift records." },
+    "/organizations/{orgId}/riskRules/{ruleId}": { "schema": "RiskRule", "description": "Configurable risk engine rules." },
+    "/organizations/{orgId}/findings/{findingId}": { "schema": "SecurityFinding", "description": "Immutable evidence-backed security findings." },
+    "/organizations/{orgId}/alerts/{alertId}": { "schema": "Alert", "description": "Alert triage records." },
+    "/organizations/{orgId}/suppressionPolicies/{policyId}": { "schema": "SuppressionPolicy", "description": "Alert suppression rules." },
+    "/organizations/{orgId}/notifications/{notificationId}": { "schema": "NotificationRecord", "description": "Notification history." },
+    "/organizations/{orgId}/auditEvents/{eventId}": { "schema": "AuditEvent", "description": "Immutable security audit log." },
+    "/organizations/{orgId}/jobs/{jobId}": { "schema": "JobRun", "description": "Background job observability." },
+    "/organizations/{orgId}/reports/{reportId}": { "schema": "ReportExport", "description": "Report export log." }
+  }
+}

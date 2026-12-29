@@ -1,0 +1,418 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  ANALYST
+  AUDITOR
+  READ_ONLY
+}
+
+enum ProviderType {
+  ENTRA_ID
+  GOOGLE_WORKSPACE
+  OKTA
+}
+
+enum IntegrationStatus {
+  DISCONNECTED
+  CONNECTED
+  ERROR
+  REVOKED
+  REFRESH_REQUIRED
+}
+
+enum PrincipalType {
+  USER
+  SERVICE_ACCOUNT
+  GUEST
+  APPLICATION
+}
+
+enum PrivilegeLevel {
+  STANDARD
+  ELEVATED
+  PRIVILEGED
+  ADMIN
+  GLOBAL_ADMIN
+}
+
+enum ChangeType {
+  NEW_ACCESS
+  REMOVED_ACCESS
+  ELEVATED_PRIVILEGES
+  ADMIN_ASSIGNMENT
+  GROUP_MEMBERSHIP_CHANGE
+  UNEXPECTED_PERSISTENCE
+  TEMPORARY_EXPIRATION
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  ASSIGNED
+  ESCALATED
+  SUPPRESSED
+  RESOLVED
+}
+
+enum PlanTier {
+  FREE
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+}
+
+model User {
+  id             String                   @id @default(cuid())
+  email          String                   @unique
+  emailVerified  Boolean                  @default(false)
+  passwordHash   String?
+  displayName    String
+  mfaEnabled     Boolean                  @default(false)
+  mfaSecretEnc   String?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  memberships    OrganizationMembership[]
+  auditEvents    AuditEvent[]
+}
+
+model Organization {
+  id             String                   @id @default(cuid())
+  name           String
+  slug           String                   @unique
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  memberships    OrganizationMembership[]
+  roles          Role[]
+  integrations   ProviderIntegration[]
+  identities     Identity[]
+  groups         Group[]
+  applications   Application[]
+  permissions    Permission[]
+  snapshots      PermissionSnapshot[]
+  changes        PermissionChange[]
+  findings       SecurityFinding[]
+  alerts         Alert[]
+  notifications  Notification[]
+  auditEvents    AuditEvent[]
+  subscription   Subscription?
+  usageRecords   UsageRecord[]
+}
+
+model Role {
+  id             String                   @id @default(cuid())
+  organizationId String
+  name           String
+  permissions    String[]
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships    OrganizationMembership[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model OrganizationMembership {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  roleType       OrgRole
+  customRoleId   String?
+  status         String       @default("ACTIVE")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customRole     Role?        @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId, roleType])
+}
+
+model ProviderIntegration {
+  id               String               @id @default(cuid())
+  organizationId   String
+  provider         ProviderType
+  displayName      String
+  tenantDomain     String
+  externalTenantId String?
+  status           IntegrationStatus    @default(DISCONNECTED)
+  scopes           String[]
+  lastSyncAt       DateTime?
+  lastError        String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  organization     Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  credential       EncryptedCredential?
+  snapshots        PermissionSnapshot[]
+  identities       Identity[]
+  groups           Group[]
+  applications     Application[]
+  permissions      Permission[]
+  changes          PermissionChange[]
+
+  @@index([organizationId, provider])
+}
+
+model EncryptedCredential {
+  id                String              @id @default(cuid())
+  integrationId     String              @unique
+  keyId             String
+  algorithm         String              @default("aes-256-gcm")
+  iv                String
+  authTag           String
+  accessTokenCipher String
+  refreshTokenCipher String?
+  expiresAt         DateTime?
+  rotatedAt         DateTime            @default(now())
+  integration       ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+}
+
+model Identity {
+  id                       String              @id @default(cuid())
+  organizationId           String
+  integrationId            String
+  provider                 ProviderType
+  externalId               String
+  employeeId               String?
+  displayName              String
+  email                    String
+  principalType            PrincipalType
+  privilegeLevel           PrivilegeLevel
+  isAdmin                  Boolean             @default(false)
+  status                   String
+  temporaryAccessExpiresAt DateTime?
+  syncedAt                 DateTime            @default(now())
+  organization             Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration              ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  permissions              Permission[]
+
+  @@unique([integrationId, externalId])
+  @@index([organizationId, privilegeLevel])
+  @@index([organizationId, isAdmin])
+}
+
+model Group {
+  id             String              @id @default(cuid())
+  organizationId String
+  integrationId  String
+  provider       ProviderType
+  externalId     String
+  displayName    String
+  description    String?
+  memberCount    Int                 @default(0)
+  isPrivileged   Boolean             @default(false)
+  syncedAt       DateTime            @default(now())
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration    ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, externalId])
+  @@index([organizationId, isPrivileged])
+}
+
+model Application {
+  id                   String              @id @default(cuid())
+  organizationId       String
+  integrationId        String
+  provider             ProviderType
+  externalId           String
+  displayName          String
+  accessPolicy         String
+  securityRestrictions String?
+  syncedAt             DateTime            @default(now())
+  organization         Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration          ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, externalId])
+  @@index([organizationId])
+}
+
+model Permission {
+  id             String              @id @default(cuid())
+  organizationId String
+  integrationId  String
+  identityId     String
+  provider       ProviderType
+  resourceType   String
+  resourceId     String
+  resourceName   String
+  permissionName String
+  privilegeLevel PrivilegeLevel
+  isTemporary    Boolean             @default(false)
+  expiresAt      DateTime?
+  grantedAt      DateTime?
+  syncedAt       DateTime            @default(now())
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration    ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  identity       Identity            @relation(fields: [identityId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, identityId])
+  @@index([organizationId, resourceType, resourceId])
+}
+
+model PermissionSnapshot {
+  id               String              @id @default(cuid())
+  organizationId   String
+  integrationId    String
+  provider         ProviderType
+  identityCount    Int
+  adminCount       Int
+  groupCount       Int
+  applicationCount Int
+  contentHash      String
+  payloadJson      Json
+  createdAt        DateTime            @default(now())
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration      ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  changes          PermissionChange[]
+
+  @@index([organizationId, integrationId, createdAt])
+}
+
+model PermissionChange {
+  id                  String              @id @default(cuid())
+  organizationId      String
+  integrationId       String
+  snapshotId          String
+  previousSnapshotId  String?
+  provider            ProviderType
+  changeType          ChangeType
+  identityExternalId  String
+  identityDisplayName String
+  resourceType        String
+  resourceName        String
+  previousPermission  String
+  currentPermission   String
+  detectedAt          DateTime            @default(now())
+  organization        Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration         ProviderIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  snapshot            PermissionSnapshot  @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  findings            SecurityFinding[]
+
+  @@index([organizationId, changeType, detectedAt])
+}
+
+model SecurityFinding {
+  id                 String       @id @default(cuid())
+  organizationId     String
+  changeId           String
+  ruleCode           String
+  provider           ProviderType
+  affectedIdentity   String
+  affectedResource   String
+  previousPermission String
+  currentPermission  String
+  severity           Severity
+  explanation        String
+  recommendedAction  String
+  changeTimestamp    DateTime
+  createdAt          DateTime     @default(now())
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  change             PermissionChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  alerts             Alert[]
+
+  @@index([organizationId, severity, createdAt])
+}
+
+model Alert {
+  id                String         @id @default(cuid())
+  organizationId    String
+  findingId         String
+  title             String
+  severity          Severity
+  provider          ProviderType
+  affectedIdentity  String
+  status            AlertStatus    @default(OPEN)
+  assignedTo        String?
+  acknowledgedBy    String?
+  suppressionReason String?
+  escalatedAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  finding           SecurityFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  notifications     Notification[]
+
+  @@index([organizationId, status, severity])
+}
+
+model Notification {
+  id             String       @id @default(cuid())
+  organizationId String
+  alertId        String
+  channel        String
+  recipient      String
+  subject        String
+  status         String
+  errorMessage   String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  alert          Alert        @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}
+
+model AuditEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorUserId    String?
+  actorEmail     String
+  action         String
+  resourceType   String
+  resourceId     String
+  summary        String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor          User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  organizationId         String             @unique
+  planTier               PlanTier           @default(FREE)
+  status                 SubscriptionStatus @default(ACTIVE)
+  externalCustomerId     String?
+  externalSubscriptionId String?            @unique
+  maxIdentities          Int                @default(250)
+  maxProviders           Int                @default(2)
+  syncIntervalMinutes    Int                @default(60)
+  retentionDays          Int                @default(30)
+  maxReportsPerMonth     Int                @default(10)
+  currentPeriodEnd       DateTime?
+  updatedAt              DateTime           @updatedAt
+  organization           Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model UsageRecord {
+  id             String       @id @default(cuid())
+  organizationId String
+  metric         String
+  quantity       Int
+  recordedAt     DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, metric, recordedAt])
+}
